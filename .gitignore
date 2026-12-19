@@ -1,0 +1,9 @@
+*.xlsx
+*.xls
+*.csv
+payout_data.json
+pending_withdrawals*
+.DS_Store
+
+# Old data file (may hold real names and account numbers). Never commit it. The demo uses demo-data.json.
+sample-data.json

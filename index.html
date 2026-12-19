@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Payout Ledger</title>
+<style>
+  :root {
+    --paper: #F6F3EC;
+    --paper-line: #DEDACD;
+    --ink: #21281F;
+    --ink-soft: #5B6259;
+    --green: #2F6B4F;
+    --green-deep: #21503A;
+    --gold: #B8863C;
+    --amber: #C2571C;
+    --amber-bg: #F7E8DC;
+    --paid: #A9B3A5;
+    --paid-bg: #ECEAE2;
+    --card-bg: #FFFDF8;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--green-deep);
+    color: var(--paper);
+    padding: 18px 18px 0 18px;
+  }
+
+  .header-title {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size: 21px;
+    letter-spacing: 0.2px;
+    margin: 0 0 2px 0;
+  }
+
+  .header-sub {
+    font-size: 12.5px;
+    color: #BFD2C6;
+    margin: 0 0 14px 0;
+  }
+
+  .ledger-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.14);
+  }
+
+  .ledger-figure .num {
+    font-variant-numeric: tabular-nums;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .ledger-figure .label {
+    font-size: 10.5px;
+    color: #9FBBAA;
+    margin-top: 2px;
+  }
+  .ledger-figure.right { text-align: right; }
+  .ledger-figure.right .num { color: #E8C98A; }
+
+  .progress-track {
+    height: 4px;
+    background: rgba(255,255,255,0.16);
+    margin: 10px 0 0 0;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #E8C98A;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--green-deep);
+    padding: 12px 18px 0 18px;
+  }
+  .tab-btn {
+    flex: 1;
+    text-align: center;
+    padding: 9px 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #BFD2C6;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    color: #fff;
+    border-bottom: 2px solid var(--gold);
+  }
+  .tab-btn .n { opacity: 0.75; font-weight: 400; margin-left: 3px; }
+
+  .controls {
+    background: var(--green-deep);
+    padding: 12px 18px 14px 18px;
+  }
+
+  .search-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .search-row input {
+    flex: 1;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 12px;
+    font-size: 14px;
+    background: rgba(255,255,255,0.92);
+    color: var(--ink);
+  }
+  .search-row input:focus { outline: 2px solid var(--gold); }
+
+  .chips {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex: none;
+    padding: 6px 13px;
+    border-radius: 20px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.1);
+    color: #D9E5DC;
+    border: 1px solid rgba(255,255,255,0.2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip.active {
+    background: var(--gold);
+    color: #2A1D08;
+    border-color: var(--gold);
+  }
+  .chip .chip-count {
+    opacity: 0.75;
+    margin-left: 3px;
+    font-weight: 400;
+  }
+
+  .list {
+    flex: 1;
+    padding: 10px 14px 90px 14px;
+  }
+
+  .row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--card-bg);
+    border: 1px solid var(--paper-line);
+    border-left: 4px solid var(--green);
+    border-radius: 4px;
+    padding: 12px 12px;
+    margin-bottom: 8px;
+  }
+  .row[data-cat="GCash"] { border-left-color: #2F6B9E; }
+  .row[data-cat="Maya"]  { border-left-color: #6B3FA0; }
+  .row[data-cat="GoTyme"] { border-left-color: #B8863C; }
+  .row[data-cat="Bank Transfer"] { border-left-color: var(--green); }
+
+  .row.paid {
+    background: var(--paid-bg);
+    border-left-color: var(--paid);
+  }
+  .row.paid .r-name, .row.paid .r-amount { color: var(--ink-soft); }
+
+  .row.mismatch:not(.paid) {
+    background: var(--amber-bg);
+  }
+
+  .check-wrap { padding-top: 2px; }
+
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--green);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex: none;
+  }
+  .checkbox.checked { background: var(--green); }
+  .checkbox svg { width: 12px; height: 12px; display: none; }
+  .checkbox.checked svg { display: block; }
+
+  .r-body { flex: 1; min-width: 0; }
+
+  .r-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .r-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .r-amount {
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--green-deep);
+    flex: none;
+  }
+
+  .r-meta {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+
+  .r-acct { font-variant-numeric: tabular-nums; }
+
+  .flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--amber);
+    margin-top: 4px;
+  }
+
+  .copy-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 9px;
+    flex-wrap: wrap;
+  }
+
+  .copy-btn {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--green-deep);
+    background: #EAF1EC;
+    border: 1px solid #CFE0D4;
+    border-radius: 5px;
+    padding: 5px 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .copy-btn.copied {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
+  }
+
+  .undo-btn {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--amber);
+    background: transparent;
+    border: 1px solid var(--amber);
+    border-radius: 5px;
+    padding: 5px 9px;
+    cursor: pointer;
+    margin-top: 9px;
+  }
+
+  .paid-at {
+    font-size: 11px;
+    color: var(--paid);
+    margin-top: 4px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--ink-soft);
+    padding: 60px 20px;
+    font-size: 14px;
+  }
+
+  .demo-note {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-soft);
+    padding: 10px 20px 22px 20px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--green-deep);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <p class="header-title">Payout Ledger</p>
+    <p class="header-sub" id="fileNote">Loading demo data…</p>
+    <div class="ledger-strip">
+      <div class="ledger-figure">
+        <div class="num" id="remainingAmt">₱0</div>
+        <div class="label">remaining to pay</div>
+      </div>
+      <div class="ledger-figure right">
+        <div class="num" id="paidAmt">₱0</div>
+        <div class="label">already paid</div>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </header>
+
+  <div class="tabs" id="tabRow"></div>
+
+  <div class="controls">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="Search name or account number…">
+    </div>
+    <div class="chips" id="chipRow"></div>
+  </div>
+
+  <div class="list" id="listContainer"></div>
+
+  <p class="demo-note">Portfolio demo — all names, account numbers, and amounts shown are fictitious sample data. State resets on reload (no backend in this demo).</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Fallback sample (used only if demo-data.json can't be fetched, e.g. opened via file://)
+const FALLBACK_DATA = [
+  { name: "Juan Dela Cruz", amount: 1500, walletRaw: "G-Xchange, Inc (Gcash)", category: "GCash", accountName: "Juan Dela Cruz", accountNumber: "09171234567", dateRequested: "Dec 1, 2026, 10:00 AM", mismatch: false },
+  { name: "Maria Santos", amount: 7500, walletRaw: "Banco De Oro Unibank, Inc (BDO)", category: "Bank Transfer", accountName: "M. Santos", accountNumber: "001234567890", dateRequested: "Dec 1, 2026, 11:15 AM", mismatch: false },
+  { name: "Ana Reyes", amount: 3000, walletRaw: "Maya Philippines, Inc (PayMaya)", category: "Maya", accountName: "Ana Marie Reyes", accountNumber: "09981234567", dateRequested: "Dec 1, 2026, 1:30 PM", mismatch: true }
+];
+
+let items = [];
+let activeTab = "pending";
+let activeCategory = "All";
+let searchTerm = "";
+
+const peso = n => "₱" + n.toLocaleString("en-PH");
+
+async function loadData() {
+  let data;
+  try {
+    const res = await fetch("demo-data.json");
+    if (!res.ok) throw new Error("fetch failed");
+    data = await res.json();
+  } catch (e) {
+    data = FALLBACK_DATA;
+  }
+  items = data.map((d, i) => ({ ...d, id: i, paid: false, paidAt: null }));
+  render();
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove("show"), 1300);
+}
+
+function copyText(text, label, btnEl) {
+  const done = () => {
+    showToast(`${label} copied`);
+    if (btnEl) {
+      const original = btnEl.textContent;
+      btnEl.classList.add("copied");
+      btnEl.textContent = "Copied!";
+      setTimeout(() => { btnEl.classList.remove("copied"); btnEl.textContent = original; }, 1000);
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, cb) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); cb(); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+function categories() {
+  const pool = items.filter(i => activeTab === "pending" ? !i.paid : i.paid);
+  const cats = ["All", "GCash", "Maya", "GoTyme", "Bank Transfer"];
+  return cats.map(cat => {
+    const count = cat === "All" ? pool.length : pool.filter(i => i.category === cat).length;
+    return { cat, count };
+  });
+}
+
+function renderTabs() {
+  const pendingCount = items.filter(i => !i.paid).length;
+  const paidCount = items.filter(i => i.paid).length;
+  const row = document.getElementById("tabRow");
+  row.innerHTML = `
+    <button class="tab-btn ${activeTab === 'pending' ? 'active' : ''}" data-tab="pending">To Pay<span class="n">${pendingCount}</span></button>
+    <button class="tab-btn ${activeTab === 'paid' ? 'active' : ''}" data-tab="paid">Paid<span class="n">${paidCount}</span></button>
+  `;
+  row.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.onclick = () => { activeTab = btn.dataset.tab; activeCategory = "All"; render(); };
+  });
+}
+
+function renderChips() {
+  const row = document.getElementById("chipRow");
+  row.innerHTML = "";
+  categories().forEach(({ cat, count }) => {
+    const chip = document.createElement("button");
+    chip.className = "chip" + (cat === activeCategory ? " active" : "");
+    chip.innerHTML = `${cat}<span class="chip-count">${count}</span>`;
+    chip.onclick = () => { activeCategory = cat; renderList(); renderChips(); };
+    row.appendChild(chip);
+  });
+}
+
+function matchesFilter(item) {
+  const inTab = activeTab === "pending" ? !item.paid : item.paid;
+  const inCategory = activeCategory === "All" || item.category === activeCategory;
+  const term = searchTerm.trim().toLowerCase();
+  const inSearch = !term ||
+    item.name.toLowerCase().includes(term) ||
+    item.accountName.toLowerCase().includes(term) ||
+    item.accountNumber.toLowerCase().includes(term);
+  return inTab && inCategory && inSearch;
+}
+
+function renderList() {
+  const container = document.getElementById("listContainer");
+  container.innerHTML = "";
+
+  const visible = items.filter(matchesFilter);
+
+  if (visible.length === 0) {
+    const msg = activeTab === "pending" ? "Nothing pending in this filter." : "No paid entries yet.";
+    container.innerHTML = `<div class="empty-state">${msg}</div>`;
+    return;
+  }
+
+  visible.forEach(item => container.appendChild(renderRow(item)));
+}
+
+function renderRow(item) {
+  const row = document.createElement("div");
+  row.className = "row" + (item.paid ? " paid" : "") + (item.mismatch ? " mismatch" : "");
+  row.dataset.cat = item.category;
+
+  const copyRow = !item.paid ? `
+    <div class="copy-row">
+      <button class="copy-btn" data-copy="number">Copy #</button>
+      <button class="copy-btn" data-copy="name">Copy Name</button>
+      <button class="copy-btn" data-copy="amount">Copy ₱</button>
+    </div>
+  ` : `<div class="paid-at">Marked paid${item.paidAt ? " · " + item.paidAt : ""}</div>
+       <button class="undo-btn" data-action="undo">Undo</button>`;
+
+  row.innerHTML = `
+    <div class="check-wrap">
+      <button class="checkbox ${item.paid ? "checked" : ""}" aria-label="Mark as paid" data-action="toggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+    </div>
+    <div class="r-body">
+      <div class="r-top">
+        <div class="r-name">${escapeHtml(item.name)}</div>
+        <div class="r-amount">${peso(item.amount)}</div>
+      </div>
+      <div class="r-meta">
+        ${escapeHtml(item.walletRaw)}<br>
+        <span class="r-acct">${escapeHtml(item.accountNumber)}</span> · ${escapeHtml(item.accountName)}<br>
+        ${escapeHtml(item.dateRequested)}
+      </div>
+      ${item.mismatch ? `<div class="flag">⚠ Account name differs from requester</div>` : ""}
+      ${copyRow}
+    </div>
+  `;
+
+  row.querySelector('[data-action="toggle"]').onclick = () => {
+    item.paid = true;
+    item.paidAt = new Date().toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    render();
+  };
+
+  const undoBtn = row.querySelector('[data-action="undo"]');
+  if (undoBtn) {
+    undoBtn.onclick = () => {
+      item.paid = false;
+      item.paidAt = null;
+      render();
+    };
+  }
+
+  row.querySelectorAll(".copy-btn").forEach(btn => {
+    btn.onclick = () => {
+      const kind = btn.dataset.copy;
+      if (kind === "number") copyText(item.accountNumber, "Account number", btn);
+      if (kind === "name") copyText(item.accountName, "Account name", btn);
+      if (kind === "amount") copyText(String(item.amount), "Amount", btn);
+    };
+  });
+
+  return row;
+}
+
+function escapeHtml(s) {
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function renderSummary() {
+  const total = items.reduce((s, i) => s + i.amount, 0);
+  const paidTotal = items.filter(i => i.paid).reduce((s, i) => s + i.amount, 0);
+  const remaining = total - paidTotal;
+
+  document.getElementById("remainingAmt").textContent = peso(remaining);
+  document.getElementById("paidAmt").textContent = peso(paidTotal);
+  document.getElementById("progressFill").style.width = total ? `${(paidTotal / total) * 100}%` : "0%";
+
+  const paidCount = items.filter(i => i.paid).length;
+  document.getElementById("fileNote").textContent = `Demo data (all names and numbers are fictional) · ${items.length} requests · ${paidCount} paid`;
+}
+
+function render() {
+  renderTabs();
+  renderChips();
+  renderList();
+  renderSummary();
+}
+
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  searchTerm = e.target.value;
+  renderList();
+});
+
+loadData();
+</script>
+
+</body>
+</html>
